@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>더치페이 계산기</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: grid; place-items: center;
+      padding: 28px 16px; background: #f2f5ee; color: #17271e;
+      font-family: system-ui, "Malgun Gothic", sans-serif;
+    }
+    main { width: min(100%, 460px); }
+    header { margin-bottom: 24px; }
+    h1 { font-size: clamp(2rem, 8vw, 2.8rem); letter-spacing: -.07em; margin: 0 0 8px; }
+    p { margin: 0; line-height: 1.55; }
+    header p { color: #526459; }
+    form {
+      display: grid; gap: 18px; background: #fff; border: 1px solid #dce5db;
+      border-radius: 24px; padding: 24px; box-shadow: 0 12px 32px #263f2710;
+    }
+    label { display: block; font-weight: 700; margin-bottom: 7px; }
+    .field { position: relative; }
+    .unit { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); color: #526459; pointer-events: none; }
+    input, button { width: 100%; font: inherit; border-radius: 12px; }
+    input {
+      min-height: 52px; padding: 12px 48px 12px 16px; background: #f7f9f5;
+      border: 1px solid #cdd9ce; color: inherit; font-size: 1.1rem;
+    }
+    button { border: 0; min-height: 50px; background: #205939; color: white; font-weight: 700; cursor: pointer; }
+    button:hover { background: #17462c; }
+    :focus-visible { outline: 3px solid #40875a; outline-offset: 3px; }
+    .result { margin-top: 16px; border-radius: 20px; background: #dff0d9; }
+    .result > div { padding: 20px 24px; }
+    .result h2 { margin: 0 0 5px; font-size: 1rem; }
+    .result strong { display: block; font-size: clamp(1.5rem, 7vw, 2.25rem); overflow-wrap: anywhere; }
+    .result p { color: #365140; margin-top: 6px; }
+    .error { color: #9c2626; font-size: .9rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>더치페이 계산기</h1>
+      <p>총액과 인원수를 입력하면 각자 낼 금액을 알려드려요.</p>
+    </header>
+    <form id="split-form" novalidate>
+      <div>
+        <label for="total">총액</label>
+        <div class="field">
+          <input id="total" inputmode="numeric" placeholder="예: 32,000" autocomplete="off" aria-describedby="error" required>
+          <span class="unit" aria-hidden="true">원</span>
+        </div>
+      </div>
+      <div>
+        <label for="people">인원수</label>
+        <div class="field">
+          <input id="people" inputmode="numeric" value="2" autocomplete="off" aria-describedby="error" required>
+          <span class="unit" aria-hidden="true">명</span>
+        </div>
+      </div>
+      <p id="error" class="error" role="alert" hidden></p>
+      <button type="submit">계산하기</button>
+    </form>
+    <section class="result" aria-live="polite" aria-atomic="true">
+      <div id="result" hidden>
+        <h2 id="result-label"></h2>
+        <strong id="amount"></strong>
+        <p id="detail"></p>
+      </div>
+    </section>
+  </main>
+  <script>
+    const form = document.getElementById('split-form');
+    const totalInput = document.getElementById('total');
+    const peopleInput = document.getElementById('people');
+    const error = document.getElementById('error');
+    const result = document.getElementById('result');
+    const format = new Intl.NumberFormat('ko-KR');
+
+    function splitBill(total, people) {
+      return { base: total / people, remainder: total % people };
+    }
+
+    function clearFeedback() {
+      result.hidden = true;
+      error.hidden = true;
+      error.textContent = '';
+      totalInput.removeAttribute('aria-invalid');
+      peopleInput.removeAttribute('aria-invalid');
+    }
+
+    function showError(input, message) {
+      error.hidden = false;
+      error.textContent = message;
+      input.setAttribute('aria-invalid', 'true');
+      input.focus();
+    }
+
+    form.addEventListener('input', clearFeedback);
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      clearFeedback();
+
+      const total = totalInput.value.trim();
+      const people = peopleInput.value.trim();
+      if (!/^(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)$/.test(total)) {
+        showError(totalInput, '총액을 0 이상의 정수로 입력해 주세요.');
+        return;
+      }
+      if (!/^[0-9]+$/.test(people) || BigInt(people) === 0n) {
+        showError(peopleInput, '인원수를 1 이상의 정수로 입력해 주세요.');
+        return;
+      }
+
+      const count = BigInt(people);
+      const { base, remainder } = splitBill(BigInt(total.replaceAll(',', '')), count);
+      const won = (value) => format.format(value) + '원';
+      document.getElementById('result-label').textContent = remainder ? '1인당 부담액 범위' : '1인당 부담액';
+      document.getElementById('amount').textContent = remainder ? won(base) + ' ~ ' + won(base + 1n) : won(base);
+      document.getElementById('detail').textContent = remainder
+        ? format.format(count - remainder) + '명은 ' + won(base) + ', ' + format.format(remainder) + '명은 ' + won(base + 1n) + '씩 내면 돼요.'
+        : format.format(count) + '명이 같은 금액을 내면 돼요.';
+      result.hidden = false;
+    });
+  </script>
+</body>
+</html>
