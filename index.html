@@ -98,6 +98,28 @@
       input.focus();
     }
 
+    totalInput.addEventListener('input', (event) => {
+      if (event.isComposing) return;
+
+      const { value, selectionStart } = totalInput;
+      const digitsBeforeCursor = value.slice(0, selectionStart).replace(/[^0-9]/g, '').length;
+      const digits = value.replace(/[^0-9]/g, '');
+      const leadingGroupLength = digits.length % 3 || 3;
+      const groups = digits.slice(leadingGroupLength).match(/[0-9]{3}/g) || [];
+      const formatted = [digits.slice(0, leadingGroupLength), ...groups].join(',');
+      if (formatted === value) return;
+
+      let cursor = 0;
+      let digitsPassed = 0;
+      while (digitsPassed < digitsBeforeCursor) {
+        if (formatted[cursor] !== ',') digitsPassed++;
+        cursor++;
+      }
+      if (event.inputType === 'deleteContentForward' && formatted[cursor] === ',') cursor++;
+      totalInput.value = formatted;
+      totalInput.setSelectionRange(cursor, cursor);
+    });
+
     form.addEventListener('input', clearFeedback);
     form.addEventListener('submit', (event) => {
       event.preventDefault();
